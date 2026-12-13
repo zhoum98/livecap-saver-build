@@ -1,0 +1,23 @@
+[package]
+name = "livecap-saver"
+version = "1.0.0"
+edition = "2024"
+authors = ["SorMaze"]
+description = "Save Windows 11 Live Captions as timestamped or plain text transcripts"
+license = "BSD-2-Clause"
+readme = "README.md"
+repository = "https://github.com/Booklight12/LivecapSaver"
+keywords = ["windows", "live-captions", "transcription", "accessibility"]
+categories = ["command-line-utilities", "accessibility"]
+
+[dependencies]
+chrono = "0.4"
+ctrlc = "3.4"
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+] }

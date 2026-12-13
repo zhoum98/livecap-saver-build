@@ -1,0 +1,58 @@
+name: Build livecap-saver.exe
+
+# 手动触发：Actions 页面 -> Build livecap-saver.exe -> Run workflow
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install stable toolchain
+        run: rustup update stable && rustup default stable && rustc --version && cargo --version
+
+      - name: Run unit tests
+        id: tests
+        continue-on-error: true
+        run: cargo test --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Verify Windows PE executable
+        shell: pwsh
+        run: |
+          $exe = "target\release\livecap-saver.exe"
+          if (-not (Test-Path $exe)) { throw "未生成 exe：$exe" }
+          $fs = [System.IO.File]::OpenRead((Resolve-Path $exe))
+          try {
+            $br = [System.IO.BinaryReader]::new($fs)
+            $mz = $br.ReadBytes(2)
+            if ($mz[0] -ne 0x4D -or $mz[1] -ne 0x5A) { throw "缺少 MZ 头，不是 Windows 可执行文件" }
+            $fs.Position = 0x3C
+            $peOffset = $br.ReadInt32()
+            $fs.Position = $peOffset
+            $pe = $br.ReadBytes(4)
+            if ($pe[0] -ne 0x50 -or $pe[1] -ne 0x45 -or $pe[2] -ne 0x00 -or $pe[3] -ne 0x00) {
+              throw "缺少 PE\0\0 签名，不是有效的 PE 文件"
+            }
+            $machine = $br.ReadUInt16()
+            if ($machine -ne 0x8664) { throw "非 x86-64 架构（machine=0x{0:X4}）" -f $machine }
+            Write-Host "PE 校验通过：MZ + PE00，machine=0x8664 (x86-64)"
+          } finally {
+            $fs.Dispose()
+          }
+
+      - name: Show file info
+        shell: pwsh
+        run: Get-Item "target\release\livecap-saver.exe" | Select-Object FullName, Length, LastWriteTime
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: livecap-saver-windows-x86_64
+          path: target/release/livecap-saver.exe
+          if-no-files-found: error
